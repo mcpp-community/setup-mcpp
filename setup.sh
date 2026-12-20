@@ -26,6 +26,7 @@ esac
 if [ "$windows" = 1 ]; then unset MSYS_NO_PATHCONV MSYS2_ARG_CONV_EXCL; fi
 bin="$home/.xlings/subos/current/bin"
 xlings="$bin/xlings$exe"
+workspace="${GITHUB_WORKSPACE:-$PWD}"
 
 out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
 log() { echo "setup-mcpp: $*"; }
@@ -49,8 +50,33 @@ retry() {
   return 1
 }
 
+# THE MCPP A CHECKOUT DECLARES (mcpp#1115 W2a). A checkout whose xlings project file (xlings.toml,
+# or the .xlings.json xlings writes it from) names mcpp has mcpp in the project's environment: in the
+# checkout a shim answers with the release the file names, installed in the project, and an mcpp
+# installed in the home is not that environment. The release the file names, or empty; a
+# .xlings.json with `"projectScope": false` declares tools without making its directory a project.
+declared_mcpp() {
+  local toml="$workspace/xlings.toml" json="$workspace/.xlings.json"
+  if [ -f "$toml" ]; then
+    awk '
+      /^[[:space:]]*\[/ { deps = ($1 == "[dependencies]"); next }
+      deps && /^[[:space:]]*"?(xim:)?mcpp"?[[:space:]]*=/ {
+        v = $0; sub(/^[^=]*=[[:space:]]*/, "", v)
+        if (v ~ /^\{/) {
+          if (!match(v, /version[[:space:]]*=[[:space:]]*"[^"]*"/)) exit
+          v = substr(v, RSTART, RLENGTH); sub(/^[^"]*"/, "", v)
+        } else sub(/^"/, "", v)
+        sub(/".*$/, "", v); print v; exit
+      }' "$toml"
+  elif [ -f "$json" ] && ! grep -Eq '"projectScope"[[:space:]]*:[[:space:]]*false' "$json"; then
+    grep -Eo '"(xim:)?mcpp"[[:space:]]*:[[:space:]]*"[^"]*"' "$json" | head -1 | sed -E 's/.*"([^"]*)"$/\1/'
+  fi
+}
+
 resolve() {
-  local mv="$version" xv="$xlings_version"
+  local mv="$version" xv="$xlings_version" declared
+  declared="$(declared_mcpp)"
+  [ -z "$declared" ] || [ "$mv" != latest ] || mv="$declared"
   [ "$mv" != latest ] || mv="$(latest_tag mcpp-community/mcpp)"
   [ "$xv" != latest ] || xv="$(latest_tag openxlings/xlings)"
   [ -n "$mv" ] && [ -n "$xv" ] || die "cannot resolve the latest release tags"
@@ -110,6 +136,19 @@ install_mcpp() {
   die "xlings could not install $spec"
 }
 
+# The project's environment made in the checkout: `xlings install` there installs what its file
+# declares, mcpp among it, with the same attempts as install_mcpp. xlings brings a .xlings.json
+# forward to xlings.toml as it does so (the file it reads from then on).
+install_project() {
+  local attempt
+  for attempt in 1 2 3; do
+    [ "$attempt" = 1 ] || "$xlings" update || true
+    if (cd "$workspace" && "$xlings" install -y); then return 0; fi
+    sleep $((attempt * 15))
+  done
+  die "xlings could not set up the project in $workspace"
+}
+
 # The mirror reaches mcpp's own registry through `mcpp self config --mirror`.
 # From mcpp 2026.12.20.1 an mcpp installed through xlings reuses that xlings as
 # its provider (docs/25 §5), the mirror is the xlings' and mcpp refuses to set
@@ -129,15 +168,29 @@ set_mcpp_mirror() {
 }
 
 install() {
+  local declared
+  declared="$(declared_mcpp)"
+  if [ -n "$declared" ]; then
+    [ "$version" = latest ] || [ "$version" = "$declared" ] \
+      || die "the checkout declares mcpp $declared in its xlings project file, and the version input asks for $version: state one release"
+    version="$declared"
+    log "the checkout declares mcpp $declared: it is installed in the project and in the home"
+  fi
   install_xlings
   export PATH="$bin:$PATH"
   if [ "$windows" = 1 ]; then cygpath -w "$bin"; else echo "$bin"; fi >> "$GITHUB_PATH"
   install_mcpp
+  [ -z "$declared" ] || install_project
 
   local mcpp="$bin/mcpp$exe" have
   have="$("$mcpp" --version | head -1 | awk '{print $2}')"
   [ "$version" = latest ] || [ "$have" = "$version" ] \
     || die "mcpp $version was requested, $have is active"
+  if [ -n "$declared" ]; then
+    local there
+    there="$(cd "$workspace" && "$mcpp" --version | head -1 | awk '{print $2}')"
+    [ "$there" = "$declared" ] || die "the checkout declares mcpp $declared, and $there is active in it"
+  fi
   set_mcpp_mirror "$mcpp"
 
   local line

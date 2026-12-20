@@ -110,6 +110,24 @@ install_mcpp() {
   die "xlings could not install $spec"
 }
 
+# The mirror reaches mcpp's own registry through `mcpp self config --mirror`.
+# From mcpp 2026.12.20.1 an mcpp installed through xlings reuses that xlings as
+# its provider (docs/25 §5), the mirror is the xlings' and mcpp refuses to set
+# it (`provider-not-owned`): install_mcpp has set it there already, so that
+# refusal, and only that one, is the mirror being in place. Any other failure
+# stops the action.
+set_mcpp_mirror() {
+  local out
+  if out="$("$1" self config --mirror "$mirror" 2>&1)"; then
+    [ -z "$out" ] || printf '%s\n' "$out"
+    return 0
+  fi
+  case "$out" in
+    *provider-not-owned*) log "the mirror is $mirror in the xlings that is mcpp's provider" ;;
+    *) printf '%s\n' "$out" >&2; die "mcpp self config --mirror $mirror failed" ;;
+  esac
+}
+
 install() {
   install_xlings
   export PATH="$bin:$PATH"
@@ -120,7 +138,7 @@ install() {
   have="$("$mcpp" --version | head -1 | awk '{print $2}')"
   [ "$version" = latest ] || [ "$have" = "$version" ] \
     || die "mcpp $version was requested, $have is active"
-  "$mcpp" self config --mirror "$mirror"
+  set_mcpp_mirror "$mcpp"
 
   local line
   while IFS= read -r line || [ -n "$line" ]; do

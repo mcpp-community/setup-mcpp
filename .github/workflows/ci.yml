@@ -108,7 +108,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: The checkout declares mcpp in its project file
-        run: printf '{\n  "workspace": {\n    "xim:mcpp": "2026.12.20.2"\n  }\n}\n' > .xlings.json
+        run: |
+          printf '{\n  "workspace": {\n    "xim:mcpp": "2026.12.20.2"\n  }\n}\n' > .xlings.json
       - id: mcpp
         uses: ./
       - name: The declared release is active in the checkout and elsewhere

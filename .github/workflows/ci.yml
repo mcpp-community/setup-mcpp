@@ -64,6 +64,35 @@ jobs:
           [ "$(xlings --version | head -1 | awk '{print $2}')" = 2026.11.16.1 ]
           mcpp toolchain list | grep -E '^ +\*? +llvm '
 
+  # A release that is an ok image (2026.12.20.1 and later): xim installs its okb,
+  # mcpp reuses the xlings that installed it as its provider, and the mirror is
+  # that xlings' to set.
+  okb-release:
+    name: okb release (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - id: mcpp
+        uses: ./
+        with:
+          version: 2026.12.20.2
+      - name: The pinned release is active
+        run: |
+          [ "${{ steps.mcpp.outputs.version }}" = 2026.12.20.2 ]
+          [ "$(mcpp --version | head -1 | awk '{print $2}')" = 2026.12.20.2 ]
+      - name: Build and run a new package
+        working-directory: ${{ runner.temp }}
+        run: |
+          mcpp new hello
+          cd hello
+          mcpp build
+          mcpp run
+
   # A workflow that turns off Git Bash's path conversion for its own steps
   # (MSYS_NO_PATHCONV) still installs: the action keeps its own convention.
   caller-pathconv:

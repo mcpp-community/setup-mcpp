@@ -23,6 +23,15 @@ whatever the workflow sets for its own steps (`MSYS_NO_PATHCONV`).
 The cache key names the operating system, the architecture, both releases, the toolchain list and the hash
 of `mcpp.lock`.
 
+### A checkout that declares mcpp
+
+A checkout whose xlings project file (`xlings.toml`, or the `.xlings.json` xlings writes it from) names mcpp
+has mcpp in the project's environment: in the checkout, `mcpp` is the release the file names, installed in the
+project. The action installs that release in the project (`xlings install` in the checkout) and in the home, so
+`mcpp` is the same release in the checkout and elsewhere; `version` is then the declared release or `latest`,
+and another release is refused. A `.xlings.json` with `"projectScope": false` declares tools without making its
+directory a project, and the home install alone is made.
+
 ## Outputs
 
 | Output | Meaning |

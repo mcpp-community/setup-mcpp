@@ -93,6 +93,31 @@ jobs:
           mcpp build
           mcpp run
 
+  # A checkout whose xlings project file declares mcpp (mcpp-community/mcpp#1115 W2a): the release it
+  # names is installed in the project and in the home, and is the one active in the checkout and
+  # elsewhere. Before, the home install was checked from the checkout, whose shim answered with the
+  # project's environment, where nothing was installed.
+  declared:
+    name: a checkout that declares mcpp (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: The checkout declares mcpp in its project file
+        run: printf '{\n  "workspace": {\n    "xim:mcpp": "2026.12.20.2"\n  }\n}\n' > .xlings.json
+      - id: mcpp
+        uses: ./
+      - name: The declared release is active in the checkout and elsewhere
+        run: |
+          [ "${{ steps.mcpp.outputs.version }}" = 2026.12.20.2 ]
+          [ "$(mcpp --version | head -1 | awk '{print $2}')" = 2026.12.20.2 ]
+          cd "$RUNNER_TEMP"
+          [ "$(mcpp --version | head -1 | awk '{print $2}')" = 2026.12.20.2 ]
+
   # A workflow that turns off Git Bash's path conversion for its own steps
   # (MSYS_NO_PATHCONV) still installs: the action keeps its own convention.
   caller-pathconv:

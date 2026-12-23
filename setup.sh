@@ -3,13 +3,18 @@
 # Windows (Git Bash on the hosted runners).
 #
 #   setup.sh resolve   versions and digests that name the cache
-#   setup.sh install   xlings, then mcpp, then the requested toolchains
+#   setup.sh install   xlings, then mcpp (or the candidate of a run), then the requested toolchains
 #
 # Inputs arrive as SETUP_MCPP_* environment variables (action.yml).
 set -euo pipefail
 
 version="${SETUP_MCPP_VERSION:-latest}"
 version="${version#v}"
+candidate=
+case "$version" in
+  run:*) candidate="${version#run:}"
+         case "$candidate" in '' | *[!0-9]*) echo "::error::setup-mcpp: '$version' names no run: write run:<its number>"; exit 1 ;; esac ;;
+esac
 xlings_version="${SETUP_MCPP_XLINGS_VERSION:-latest}"
 xlings_version="${xlings_version#v}"
 mirror="${SETUP_MCPP_MIRROR:-GLOBAL}"
@@ -76,6 +81,7 @@ declared_mcpp() {
 resolve() {
   local mv="$version" xv="$xlings_version" declared
   declared="$(declared_mcpp)"
+  [ -z "$candidate" ] || mv="run-$candidate"
   [ -z "$declared" ] || [ "$mv" != latest ] || mv="$declared"
   [ "$mv" != latest ] || mv="$(latest_tag mcpp-community/mcpp)"
   [ "$xv" != latest ] || xv="$(latest_tag openxlings/xlings)"
@@ -167,24 +173,45 @@ set_mcpp_mirror() {
   esac
 }
 
+# A CANDIDATE is the openkal bundle a CI run of mcpp-community/mcpp built, which its release publishes
+# unchanged: what a release would break in a repository is found while it can still be corrected. No
+# index lists it, so it is unpacked and placed on PATH, and xlings is not installed. The run keeps the
+# artifact for some days.
+install_candidate() {
+  local dir="${RUNNER_TEMP:-/tmp}/setup-mcpp-run-$candidate" n bundle
+  [ "$windows" = 0 ] || dir="$(cygpath -u "$dir")"
+  for n in 1 2 3; do
+    rm -rf "$dir"
+    gh run download "$candidate" -R mcpp-community/mcpp -n release-openkal -D "$dir" && break
+    [ "$n" != 3 ] || die "run $candidate of mcpp-community/mcpp gave no artifact release-openkal"
+    sleep $((n * 15))
+  done
+  bundle="$(find "$dir" -maxdepth 1 -name 'mcpp-[0-9]*-openkal-bundle.tar.gz')"
+  [ -f "$bundle" ] || die "the artifact of run $candidate holds no openkal bundle"
+  tar -xzf "$bundle" -C "$dir"
+  rm -f "$dir"/*.tar.gz "$dir"/*.okb
+  bin="${bundle%.tar.gz}/bin"
+  [ -x "$bin/mcpp$exe" ] || die "the bundle of run $candidate holds no mcpp$exe"
+}
+
 install() {
-  local declared
-  declared="$(declared_mcpp)"
+  local declared=
+  [ -n "$candidate" ] || declared="$(declared_mcpp)"
   if [ -n "$declared" ]; then
     [ "$version" = latest ] || [ "$version" = "$declared" ] \
       || die "the checkout declares mcpp $declared in its xlings project file, and the version input asks for $version: state one release"
     version="$declared"
     log "the checkout declares mcpp $declared: it is installed in the project and in the home"
   fi
-  install_xlings
+  if [ -n "$candidate" ]; then install_candidate; else install_xlings; fi
   export PATH="$bin:$PATH"
   if [ "$windows" = 1 ]; then cygpath -w "$bin"; else echo "$bin"; fi >> "$GITHUB_PATH"
-  install_mcpp
+  [ -n "$candidate" ] || install_mcpp
   [ -z "$declared" ] || install_project
 
   local mcpp="$bin/mcpp$exe" have
   have="$("$mcpp" --version | head -1 | awk '{print $2}')"
-  [ "$version" = latest ] || [ "$have" = "$version" ] \
+  [ -n "$candidate" ] || [ "$version" = latest ] || [ "$have" = "$version" ] \
     || die "mcpp $version was requested, $have is active"
   if [ -n "$declared" ]; then
     local there

@@ -7,7 +7,7 @@ branding:
 
 inputs:
   version:
-    description: mcpp release to install, such as 2026.11.16.1, or latest.
+    description: mcpp release to install, such as 2026.11.16.1, or latest; run:<number> for the candidate a CI run of mcpp-community/mcpp built.
     default: latest
   xlings-version:
     description: xlings release that installs mcpp, or latest.

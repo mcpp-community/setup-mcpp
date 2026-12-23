@@ -14,7 +14,7 @@ whatever the workflow sets for its own steps (`MSYS_NO_PATHCONV`).
 
 | Input | Default | Meaning |
 |---|---|---|
-| `version` | `latest` | mcpp release, such as `2026.11.16.1` |
+| `version` | `latest` | mcpp release, such as `2026.11.16.1`, or `run:<number>`, a candidate (below) |
 | `xlings-version` | `latest` | xlings release that installs mcpp |
 | `mirror` | `GLOBAL` | package mirror, `GLOBAL` or `CN` |
 | `toolchains` | | toolchains to install; each line is one `mcpp toolchain install` argument list |
@@ -31,6 +31,26 @@ project. The action installs that release in the project (`xlings install` in th
 `mcpp` is the same release in the checkout and elsewhere; `version` is then the declared release or `latest`,
 and another release is refused. A `.xlings.json` with `"projectScope": false` declares tools without making its
 directory a project, and the home install alone is made.
+
+### A candidate, before its release
+
+`version: run:<number>` installs the candidate that CI run of mcpp-community/mcpp built. A release publishes
+the same archive unchanged, so a repository that is built with the candidate says beforehand what the release
+would change for it. The candidate is unpacked and placed on `PATH`; xlings is not installed, and mcpp keeps a
+registry of its own. The run keeps its archive for seven days.
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      mcpp:
+        description: a release, or run:<number> for a candidate
+        default: latest
+# ...
+      - uses: mcpp-community/setup-mcpp@v1
+        with:
+          version: ${{ inputs.mcpp || 'latest' }}
+```
 
 ## Outputs
 

@@ -46,7 +46,7 @@ runs:
     # releases, the toolchain list and the project's lock file.
     - id: cache
       if: inputs.cache == 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: |
           ~/.xlings

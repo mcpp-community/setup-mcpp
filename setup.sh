@@ -64,14 +64,23 @@ declared_mcpp() {
   local toml="$workspace/xlings.toml" json="$workspace/.xlings.json"
   if [ -f "$toml" ]; then
     awk '
+      { sub(/\r$/, "") }
       /^[[:space:]]*\[/ { deps = ($1 == "[dependencies]"); next }
-      deps && /^[[:space:]]*"?(xim:)?mcpp"?[[:space:]]*=/ {
+      deps && /^[[:space:]]*((xim:)?mcpp|"(xim:)?mcpp"|\047(xim:)?mcpp\047)[[:space:]]*=/ {
         v = $0; sub(/^[^=]*=[[:space:]]*/, "", v)
         if (v ~ /^\{/) {
-          if (!match(v, /version[[:space:]]*=[[:space:]]*"[^"]*"/)) exit
-          v = substr(v, RSTART, RLENGTH); sub(/^[^"]*"/, "", v)
-        } else sub(/^"/, "", v)
-        sub(/".*$/, "", v); print v; exit
+          if (!match(v, /(^|[{,[[:space:]])version[[:space:]]*=[[:space:]]*("[^"]*"|\047[^\047]*\047)/)) exit
+          v = substr(v, RSTART, RLENGTH); sub(/^[^=]*=[[:space:]]*/, "", v)
+        }
+        q = substr(v, 1, 1)
+        if (q == "\"" || q == "\047") {
+          v = substr(v, 2); i = index(v, q)
+          if (i == 0) exit
+          v = substr(v, 1, i - 1)
+        } else {
+          sub(/[[:space:]]*(#.*)?$/, "", v)
+        }
+        print v; exit
       }' "$toml"
   elif [ -f "$json" ] && ! grep -Eq '"projectScope"[[:space:]]*:[[:space:]]*false' "$json"; then
     grep -Eo '"(xim:)?mcpp"[[:space:]]*:[[:space:]]*"[^"]*"' "$json" | head -1 | sed -E 's/.*"([^"]*)"$/\1/'

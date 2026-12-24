@@ -118,6 +118,21 @@ jobs:
           [ "$(mcpp --version | head -1 | awk '{print $2}')" = 2026.12.20.2 ]
           cd "$RUNNER_TEMP"
           [ "$(mcpp --version | head -1 | awk '{print $2}')" = 2026.12.20.2 ]
+      - name: Single-quoted TOML strings in xlings.toml are parsed
+        run: |
+          tmp="$(mktemp -d)"
+          out="$tmp/out"
+          trap 'rm -rf "$tmp"' EXIT
+          for line in \
+            "mcpp = '2026.12.20.2'" \
+            "'xim:mcpp' = { version = '2026.12.20.2' }"; do
+            printf '[dependencies]\n%s\n' "$line" > "$tmp/xlings.toml"
+            : > "$out"
+            GITHUB_WORKSPACE="$tmp" GITHUB_OUTPUT="$out" \
+              SETUP_MCPP_VERSION=latest SETUP_MCPP_XLINGS_VERSION=2026.12.20.2 \
+              bash ./setup.sh resolve
+            grep -qx 'mcpp=2026.12.20.2' "$out"
+          done
 
   # The candidate a CI run of mcpp built: the newest one whose archive is still kept.
   candidate:

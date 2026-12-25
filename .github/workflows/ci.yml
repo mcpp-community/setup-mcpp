@@ -154,6 +154,40 @@ jobs:
           mcpp build
           mcpp run
 
+  # The candidate of a branch: the newest that one keeps, and the release asked for where there is none.
+  candidate-of-a-branch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: A branch that keeps a candidate
+        id: kept
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api 'repos/mcpp-community/mcpp/actions/artifacts?name=release-openkal&per_page=20' \
+            --jq '[.artifacts[] | select(.expired | not)][0] // empty | "branch=\(.workflow_run.head_branch)"' >> "$GITHUB_OUTPUT"
+      - id: branch
+        if: steps.kept.outputs.branch != ''
+        uses: ./
+        with:
+          version: 2026.12.20.2
+          candidate: ${{ steps.kept.outputs.branch }}
+      - name: It is the candidate, unpacked and not installed
+        if: steps.kept.outputs.branch != ''
+        run: |
+          command -v mcpp | grep -F setup-mcpp-run-
+          [ "$(mcpp --version | head -1 | awk '{print $2}')" = "${{ steps.branch.outputs.version }}" ]
+      - id: none
+        uses: ./
+        with:
+          version: 2026.12.20.2
+          candidate: a-branch-that-is-not-there
+      - name: It is the release
+        run: |
+          [ "${{ steps.none.outputs.version }}" = 2026.12.20.2 ]
+          [ "$(mcpp --version | head -1 | awk '{print $2}')" = 2026.12.20.2 ]
+
   # A workflow that turns off Git Bash's path conversion for its own steps
   # (MSYS_NO_PATHCONV) still installs: the action keeps its own convention.
   caller-pathconv:

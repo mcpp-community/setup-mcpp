@@ -149,6 +149,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           [ "$(mcpp --version | head -1 | awk '{print $2}')" = "${{ steps.mcpp.outputs.version }}" ]
+          xlings --version
           mcpp new hello
           cd hello
           mcpp build

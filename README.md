@@ -37,8 +37,9 @@ directory a project, and the home install alone is made.
 
 `version: run:<number>` installs the candidate that CI run of mcpp-community/mcpp built. A release publishes
 the same archive unchanged, so a repository that is built with the candidate says beforehand what the release
-would change for it. The candidate is unpacked and placed on `PATH`; xlings is not installed, and mcpp keeps a
-registry of its own. The run keeps its archive for seven days.
+would change for it. The candidate is unpacked and placed on `PATH`, before the xlings that is installed as with a
+release, and keeps a registry of its own: what a build uses lies below the `xlings home` that `mcpp self env`
+states, for a release and for a candidate. The run keeps its archive for seven days.
 
 ```yaml
 on:

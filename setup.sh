@@ -188,8 +188,8 @@ set_mcpp_mirror() {
 
 # A CANDIDATE is the openkal bundle a CI run of mcpp-community/mcpp built, which its release publishes
 # unchanged: what a release would break in a repository is found while it can still be corrected. No
-# index lists it, so it is unpacked and placed on PATH, and xlings is not installed. The run keeps the
-# artifact for some days.
+# index lists it, so it is unpacked and placed on PATH, before the xlings that would have installed it and
+# that the workflow may use for other tools. The run keeps the artifact for some days.
 install_candidate() {
   local dir="${RUNNER_TEMP:-/tmp}/setup-mcpp-run-$candidate" n bundle
   [ "$windows" = 0 ] || dir="$(cygpath -u "$dir")"
@@ -207,6 +207,12 @@ install_candidate() {
   [ -x "$bin/mcpp$exe" ] || die "the bundle of run $candidate holds no mcpp$exe"
 }
 
+# A directory of programs, before those that are on PATH, for this script and for the steps that follow.
+on_path() {
+  export PATH="$1:$PATH"
+  if [ "$windows" = 1 ]; then cygpath -w "$1"; else echo "$1"; fi >> "$GITHUB_PATH"
+}
+
 install() {
   local declared=
   [ -n "$candidate" ] || declared="$(declared_mcpp)"
@@ -216,10 +222,9 @@ install() {
     version="$declared"
     log "the checkout declares mcpp $declared: it is installed in the project and in the home"
   fi
-  if [ -n "$candidate" ]; then install_candidate; else install_xlings; fi
-  export PATH="$bin:$PATH"
-  if [ "$windows" = 1 ]; then cygpath -w "$bin"; else echo "$bin"; fi >> "$GITHUB_PATH"
-  [ -n "$candidate" ] || install_mcpp
+  install_xlings
+  on_path "$bin"
+  if [ -n "$candidate" ]; then install_candidate; on_path "$bin"; else install_mcpp; fi
   [ -z "$declared" ] || install_project
 
   local mcpp="$bin/mcpp$exe" have

@@ -9,6 +9,9 @@ inputs:
   version:
     description: mcpp release to install, such as 2026.11.16.1, or latest; run:<number> for the candidate a CI run of mcpp-community/mcpp built.
     default: latest
+  candidate:
+    description: A branch of mcpp-community/mcpp. Where a CI run of it keeps a candidate, the newest is installed in place of `version`.
+    default: ''
   xlings-version:
     description: xlings release that installs mcpp, or latest.
     default: latest
@@ -38,8 +41,10 @@ runs:
       shell: bash
       env:
         SETUP_MCPP_VERSION: ${{ inputs.version }}
+        SETUP_MCPP_CANDIDATE: ${{ inputs.candidate }}
         SETUP_MCPP_XLINGS_VERSION: ${{ inputs.xlings-version }}
         SETUP_MCPP_TOOLCHAINS: ${{ inputs.toolchains }}
+        GITHUB_TOKEN: ${{ github.token }}
       run: bash "$GITHUB_ACTION_PATH/setup.sh" resolve
 
     # The key names the machine (installed binaries are per architecture), both
@@ -59,6 +64,7 @@ runs:
       shell: bash
       env:
         SETUP_MCPP_VERSION: ${{ inputs.version }}
+        SETUP_MCPP_CANDIDATE: ${{ inputs.candidate }}
         SETUP_MCPP_XLINGS_VERSION: ${{ inputs.xlings-version }}
         SETUP_MCPP_MIRROR: ${{ inputs.mirror }}
         SETUP_MCPP_TOOLCHAINS: ${{ inputs.toolchains }}

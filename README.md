@@ -15,6 +15,7 @@ whatever the workflow sets for its own steps (`MSYS_NO_PATHCONV`).
 | Input | Default | Meaning |
 |---|---|---|
 | `version` | `latest` | mcpp release, such as `2026.11.16.1`, or `run:<number>`, a candidate (below) |
+| `candidate` | | a branch of mcpp-community/mcpp whose newest candidate is installed in place of `version`, where it has one (below) |
 | `xlings-version` | `latest` | xlings release that installs mcpp |
 | `mirror` | `GLOBAL` | package mirror, `GLOBAL` or `CN` |
 | `toolchains` | | toolchains to install; each line is one `mcpp toolchain install` argument list |
@@ -50,6 +51,17 @@ on:
       - uses: mcpp-community/setup-mcpp@v1
         with:
           version: ${{ inputs.mcpp || 'latest' }}
+```
+
+`candidate: <branch>` installs the newest candidate that mcpp's branch of that name built, and `version` where the
+branch has none. Repositories that change together with mcpp on branches of one name try the change of both before
+either is released, and nothing has to be changed after the release:
+
+```yaml
+      - uses: mcpp-community/setup-mcpp@v1
+        with:
+          version: 2026.12.26.1
+          candidate: ${{ github.head_ref }}   # empty outside a pull request
 ```
 
 ## Outputs

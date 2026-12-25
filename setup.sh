@@ -10,6 +10,19 @@ set -euo pipefail
 
 version="${SETUP_MCPP_VERSION:-latest}"
 version="${version#v}"
+
+# The run of mcpp-community/mcpp that keeps the newest candidate of a branch, or nothing. The branch is
+# that repository's own: a fork may have one of the same name, and what it built is not mcpp's.
+newest_run_of() {
+  BRANCH="$1" gh api --method GET repos/mcpp-community/mcpp/actions/artifacts -f name=release-openkal -f per_page=100 \
+    --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == env.BRANCH and .workflow_run.head_repository_id == .workflow_run.repository_id)] | sort_by(.created_at) | last | .workflow_run.id // empty'
+}
+if [ -n "${SETUP_MCPP_CANDIDATE:-}" ]; then
+  run="$(newest_run_of "$SETUP_MCPP_CANDIDATE")"
+  if [ -n "$run" ]; then version="run:$run"; fi
+  echo "setup-mcpp: mcpp's branch $SETUP_MCPP_CANDIDATE keeps ${run:+the candidate of run }${run:-no candidate}: mcpp $version"
+fi
+
 candidate=
 case "$version" in
   run:*) candidate="${version#run:}"
